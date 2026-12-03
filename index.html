@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SqueekVision — Live SqueekChain Dashboard</title>
+  <style>
+    /* ── Reset & Base ─────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0a0a0f;
+      --card: #12121a;
+      --border: #1e1e2e;
+      --accent: #f5a623;
+      --accent2: #e8573a;
+      --green: #22c55e;
+      --red: #ef4444;
+      --dim: #6b7280;
+      --text: #e5e5e5;
+      --glow: rgba(245, 166, 35, 0.15);
+    }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Animated Background ──────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 600px 400px at 20% 20%, rgba(245,166,35,0.06) 0%, transparent 70%),
+        radial-gradient(ellipse 500px 500px at 80% 80%, rgba(232,87,58,0.05) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Container ────────────────────────────────────── */
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 20px 40px;
+    }
+
+    /* ── Header ───────────────────────────────────────── */
+    header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+    header h1 {
+      font-size: 2.2rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -0.5px;
+    }
+    header h1 span { font-size: 0.5em; vertical-align: super; opacity: 0.7; }
+    header p {
+      color: var(--dim);
+      margin-top: 6px;
+      font-size: 0.9rem;
+    }
+    .live-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      background: rgba(34,197,94,0.1);
+      color: var(--green);
+      border: 1px solid rgba(34,197,94,0.2);
+    }
+    .live-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.8); }
+    }
+
+    /* ── Hero Card (Squeektoshi Status) ───────────────── */
+    .hero {
+      background: linear-gradient(135deg, var(--card), #1a1a28);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 32px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 28px;
+      flex-wrap: wrap;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::after {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -20%;
+      width: 300px;
+      height: 300px;
+      border-radius: 50%;
+      background: var(--glow);
+      filter: blur(80px);
+      pointer-events: none;
+    }
+    .hamster-icon {
+      width: 80px; height: 80px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.4rem;
+      flex-shrink: 0;
+      box-shadow: 0 0 30px var(--glow);
+      position: relative;
+      z-index: 1;
+    }
+    .hero-info { flex: 1; min-width: 200px; position: relative; z-index: 1; }
+    .hero-info h2 { font-size: 1.4rem; font-weight: 700; margin-bottom: 4px; }
+    .hero-status {
+      font-size: 1rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .hero-status.running { color: var(--green); }
+    .hero-status.idle { color: var(--dim); }
+    .hero-meta {
+      display: flex;
+      gap: 24px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .hero-meta-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .hero-meta-item .label { font-size: 0.7rem; color: var(--dim); text-transform: uppercase; letter-spacing: 0.5px; }
+    .hero-meta-item .value { font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+    /* ── Grid ─────────────────────────────────────────── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .card:hover {
+      border-color: rgba(245,166,35,0.3);
+      box-shadow: 0 0 20px rgba(245,166,35,0.05);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .card-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--dim);
+      font-weight: 600;
+    }
+    .card-icon {
+      font-size: 1.2rem;
+      opacity: 0.6;
+    }
+    .card-value {
+      font-size: 1.8rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+    .card-sub {
+      font-size: 0.8rem;
+      color: var(--dim);
+      margin-top: 4px;
+    }
+
+    /* ── Block Progress Bar ───────────────────────────── */
+    .progress-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+      margin-bottom: 20px;
+    }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .progress-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--dim);
+      font-weight: 600;
+    }
+    .progress-pct {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .progress-bar-track {
+      width: 100%;
+      height: 12px;
+      background: #1e1e2e;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      border-radius: 6px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 0 12px rgba(245,166,35,0.3);
+    }
+
+    /* ── Settlement Table ─────────────────────────────── */
+    .table-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+      margin-bottom: 20px;
+      overflow-x: auto;
+    }
+    .table-section h3 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--dim);
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .range-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .range-tab {
+      padding: 5px 14px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: #1e1e2e;
+      color: var(--dim);
+      border: 1px solid transparent;
+      transition: all 0.2s;
+    }
+    .range-tab.active, .range-tab:hover {
+      background: rgba(245,166,35,0.1);
+      color: var(--accent);
+      border-color: rgba(245,166,35,0.3);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th {
+      text-align: left;
+      padding: 8px 10px;
+      color: var(--dim);
+      font-weight: 600;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 10px 10px;
+      border-bottom: 1px solid rgba(30,30,46,0.5);
+      font-variant-numeric: tabular-nums;
+    }
+    tr:last-child td { border-bottom: none; }
+    .tx-hash {
+      color: var(--accent);
+      text-decoration: none;
+      font-family: 'Courier New', monospace;
+      font-size: 0.78rem;
+    }
+    .tx-hash:hover { text-decoration: underline; }
+    .status-safe {
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    /* ── Activity Chart (CSS-only bar chart) ──────────── */
+    .chart-section {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+      margin-bottom: 20px;
+    }
+    .chart-section h3 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--dim);
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .bar-chart {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 120px;
+      padding-top: 8px;
+    }
+    .bar {
+      flex: 1;
+      min-width: 4px;
+      border-radius: 3px 3px 0 0;
+      background: linear-gradient(to top, var(--accent), var(--accent2));
+      transition: height 0.5s ease;
+      position: relative;
+      cursor: pointer;
+      opacity: 0.7;
+    }
+    .bar:hover {
+      opacity: 1;
+    }
+    .bar-tooltip {
+      display: none;
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #222;
+      color: #fff;
+      font-size: 0.65rem;
+      padding: 3px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+      z-index: 10;
+    }
+    .bar:hover .bar-tooltip { display: block; }
+
+    /* ── Contracts ─────────────────────────────────────── */
+    .contracts {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px 22px;
+    }
+    .contracts h3 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--dim);
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .contract-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid rgba(30,30,46,0.5);
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .contract-row:last-child { border-bottom: none; }
+    .contract-name { font-size: 0.82rem; font-weight: 600; color: var(--text); }
+    .contract-addr {
+      font-family: 'Courier New', monospace;
+      font-size: 0.75rem;
+      color: var(--accent);
+      text-decoration: none;
+      word-break: break-all;
+    }
+    .contract-addr:hover { text-decoration: underline; }
+
+    /* ── Footer ───────────────────────────────────────── */
+    footer {
+      text-align: center;
+      margin-top: 32px;
+      padding: 16px;
+      color: var(--dim);
+      font-size: 0.75rem;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    /* ── Loading Skeleton ─────────────────────────────── */
+    .skeleton {
+      background: linear-gradient(90deg, #1e1e2e 25%, #2a2a3a 50%, #1e1e2e 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: 6px;
+      color: transparent !important;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* ── Error Banner ─────────────────────────────────── */
+    .error-banner {
+      display: none;
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.3);
+      color: var(--red);
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    /* ── Responsive ───────────────────────────────────── */
+    @media (max-width: 640px) {
+      header h1 { font-size: 1.5rem; }
+      .hero { padding: 20px; gap: 16px; }
+      .hamster-icon { width: 60px; height: 60px; font-size: 1.8rem; }
+      .card-value { font-size: 1.4rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Header -->
+    <header>
+      <h1>🐹 SqueekVision</h1>
+      <p>Real-Time SqueekChain Network Dashboard</p>
+      <div class="live-badge">
+        <div class="live-dot"></div>
+        <span id="liveText">Connecting...</span>
+      </div>
+    </header>
+
+    <!-- Error Banner -->
+    <div class="error-banner" id="errorBanner"></div>
+
+    <!-- Hero: Squeektoshi Status -->
+    <div class="hero">
+      <div class="hamster-icon" id="hamsterIcon">🐹</div>
+      <div class="hero-info">
+        <h2>Squeektoshi</h2>
+        <div class="hero-status idle" id="heroStatus">
+          <span id="statusIcon">💤</span>
+          <span id="statusText">Loading...</span>
+        </div>
+        <div class="hero-meta">
+          <div class="hero-meta-item">
+            <span class="label">RPM</span>
+            <span class="value" id="rpm">—</span>
+          </div>
+          <div class="hero-meta-item">
+            <span class="label">Speed</span>
+            <span class="value" id="speed">—</span>
+          </div>
+          <div class="hero-meta-item">
+            <span class="label">Total Distance</span>
+            <span class="value" id="distance">—</span>
+          </div>
+          <div class="hero-meta-item">
+            <span class="label">Work Units</span>
+            <span class="value" id="workUnits">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Block Progress -->
+    <div class="progress-section">
+      <div class="progress-header">
+        <span class="progress-title">⛏️ Block #<span id="blockHeight">—</span> Progress</span>
+        <span class="progress-pct" id="blockPct">—%</span>
+      </div>
+      <div class="progress-bar-track">
+        <div class="progress-bar-fill" id="progressBar" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="grid">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">$SQK Minted</span>
+          <span class="card-icon">🪙</span>
+        </div>
+        <div class="card-value" id="totalMinted">—</div>
+        <div class="card-sub">of <span id="maxCap">2,100,000,000</span> max supply</div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Circulating Supply</span>
+          <span class="card-icon">💰</span>
+        </div>
+        <div class="card-value" id="circulating">—</div>
+        <div class="card-sub">SQK in circulation</div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Settlement Round</span>
+          <span class="card-icon">🔄</span>
+        </div>
+        <div class="card-value" id="settlementRound">—</div>
+        <div class="card-sub">processed through</div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Oracle Status</span>
+          <span class="card-icon">🔮</span>
+        </div>
+        <div class="card-value" id="oracleStatus">—</div>
+        <div class="card-sub" id="signerStatus">Signer: —</div>
+      </div>
+    </div>
+
+    <!-- Activity Chart -->
+    <div class="chart-section">
+      <h3>📊 Settlement Activity (24h)</h3>
+      <div class="bar-chart" id="barChart">
+        <!-- Bars injected by JS -->
+      </div>
+    </div>
+
+    <!-- Settlement Table -->
+    <div class="table-section">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <h3>📜 Recent Settlements</h3>
+        <div class="range-tabs">
+          <div class="range-tab active" data-range="now" onclick="switchRange('now', this)">Now</div>
+          <div class="range-tab" data-range="24h" onclick="switchRange('24h', this)">24h</div>
+          <div class="range-tab" data-range="7d" onclick="switchRange('7d', this)">7d</div>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Round</th>
+            <th>Block</th>
+            <th>Work</th>
+            <th>SQK Minted</th>
+            <th>Status</th>
+            <th>Tx</th>
+            <th>Time</th>
+          </tr>
+        </thead>
+        <tbody id="settlementsBody">
+          <tr><td colspan="7" style="text-align:center;color:var(--dim);padding:24px;">Loading settlements...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Contracts -->
+    <div class="contracts">
+      <h3>📋 Deployed Contracts (Sepolia)</h3>
+      <div id="contractsList">
+        <div class="contract-row">
+          <span class="contract-name">Loading...</span>
+          <span class="contract-addr">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+      Built with 🐹 for the <a href="https://squeekchain.com/genesis/code" target="_blank">SqueekChain Genesis Code</a> campaign
+      &nbsp;•&nbsp; Data from <a href="https://api.squeekchain.com" target="_blank">api.squeekchain.com</a>
+      &nbsp;•&nbsp; <span id="lastUpdate">—</span>
+    </footer>
+
+  </div>
+
+  <script>
+    /* ── Configuration ─────────────────────────────────── */
+    const API = 'https://api.squeekchain.com';
+    const SEPOLIA_EXPLORER = 'https://sepolia.etherscan.io';
+    const POLL_INTERVAL = 15000; // 15 seconds
+
+    /* ── State ─────────────────────────────────────────── */
+    let currentRange = 'now';
+    let isFirstLoad = true;
+
+    /* ── Utility Helpers ───────────────────────────────── */
+    function fmt(n, decimals = 2) {
+      if (n == null || isNaN(n)) return '—';
+      return Number(n).toLocaleString('en-US', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    function shortHash(hash) {
+      if (!hash) return '—';
+      return hash.slice(0, 6) + '…' + hash.slice(-4);
+    }
+
+    function timeAgo(ts) {
+      if (!ts) return '—';
+      const diff = Math.floor((Date.now() - new Date(ts).getTime()) / 1000);
+      if (diff < 60) return `${diff}s ago`;
+      if (diff < 3600) return `${Math.floor(diff/60)}m ago`;
+      if (diff < 86400) return `${Math.floor(diff/3600)}h ago`;
+      return `${Math.floor(diff/86400)}d ago`;
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('errorBanner');
+      el.textContent = '⚠️ ' + msg;
+      el.style.display = 'block';
+    }
+    function hideError() {
+      document.getElementById('errorBanner').style.display = 'none';
+    }
+
+    /* ── API Fetchers ──────────────────────────────────── */
+    async function fetchJSON(url) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
+    /* ── Update: Pipeline Status ──────────────────────── */
+    async function updateStatus() {
+      try {
+        const data = await fetchJSON(`${API}/v1/status`);
+        hideError();
+
+        // Measurement
+        const m = data.measurement || {};
+        const isRunning = m.coreStatus === 'MINING' || (m.rpmMilli && m.rpmMilli > 0);
+
+        const statusEl = document.getElementById('heroStatus');
+        const statusIcon = document.getElementById('statusIcon');
+        const statusText = document.getElementById('statusText');
+        const hamsterIcon = document.getElementById('hamsterIcon');
+
+        if (isRunning) {
+          statusEl.className = 'hero-status running';
+          statusIcon.textContent = '🏃';
+          statusText.textContent = 'Running on the wheel!';
+          hamsterIcon.style.animation = 'pulse 0.5s ease-in-out infinite';
+        } else {
+          statusEl.className = 'hero-status idle';
+          statusIcon.textContent = '💤';
+          statusText.textContent = m.coreStatus || 'Idle';
+          hamsterIcon.style.animation = '';
+        }
+
+        const rpmVal = m.rpmMilli != null ? (m.rpmMilli / 1000).toFixed(1) : '0';
+        document.getElementById('rpm').textContent = rpmVal;
+
+        const speedVal = m.speedMmPerSecond != null ? (m.speedMmPerSecond / 1000).toFixed(2) : '0';
+        document.getElementById('speed').textContent = speedVal + ' m/s';
+
+        document.getElementById('distance').textContent =
+          m.distanceMeters != null ? fmt(m.distanceMeters, 1) + ' m' : '—';
+
+        document.getElementById('workUnits').textContent =
+          m.cumulativeWorkUnits != null ? fmt(m.cumulativeWorkUnits, 0) : '—';
+
+        // Block progress
+        const b = data.builder?.anchor || {};
+        document.getElementById('blockHeight').textContent =
+          b.blockHeight != null ? fmt(b.blockHeight, 0) : '—';
+
+        const pct = b.blockProgress != null ? (b.blockProgress / 1e9 * 100) : 0;
+        document.getElementById('blockPct').textContent = pct.toFixed(2) + '%';
+        document.getElementById('progressBar').style.width = pct + '%';
+
+        // Oracle & Signer
+        const oStatus = data.oracle?.status || '—';
+        document.getElementById('oracleStatus').textContent =
+          oStatus.charAt(0).toUpperCase() + oStatus.slice(1);
+        document.getElementById('oracleStatus').style.color =
+          oStatus === 'online' ? 'var(--green)' : 'var(--red)';
+
+        const sStatus = data.signer?.status || '—';
+        document.getElementById('signerStatus').textContent =
+          'Signer: ' + sStatus.charAt(0).toUpperCase() + sStatus.slice(1);
+
+        // Live badge
+        document.getElementById('liveText').textContent = 'Live • Auto-refresh 15s';
+        document.getElementById('lastUpdate').textContent =
+          'Last update: ' + new Date().toLocaleTimeString();
+
+      } catch (err) {
+        console.error('Status fetch error:', err);
+        showError('Could not reach SqueekChain API. Retrying...');
+      }
+    }
+
+    /* ── Update: Economy State ────────────────────────── */
+    async function updateEconomy() {
+      try {
+        const data = await fetchJSON(`${API}/v1/economy/state`);
+
+        // Supply
+        const s = data.supply || {};
+
+        if (s.totalMintedBaseUnits) {
+          const minted = parseFloat(s.totalMintedBaseUnits) / 1e18;
+          document.getElementById('totalMinted').textContent = fmt(minted, 2);
+        } else if (s.circulating) {
+          document.getElementById('totalMinted').textContent = s.circulating;
+        }
+
+        document.getElementById('circulating').textContent = s.circulating || '—';
+        if (s.maxCap) document.getElementById('maxCap').textContent = s.maxCap;
+
+        // Mining
+        const round = data.mining?.processedThroughRound;
+        document.getElementById('settlementRound').textContent =
+          round != null ? fmt(round, 0) : '—';
+
+        // Contracts
+        const ids = data.identities || {};
+        const list = document.getElementById('contractsList');
+        if (Object.keys(ids).length > 0) {
+          list.innerHTML = Object.entries(ids).map(([name, addr]) => `
+            <div class="contract-row">
+              <span class="contract-name">${name}</span>
+              <a class="contract-addr" href="${SEPOLIA_EXPLORER}/address/${addr}" target="_blank" rel="noopener">${addr}</a>
+            </div>
+          `).join('');
+        }
+
+      } catch (err) {
+        console.error('Economy fetch error:', err);
+      }
+    }
+
+    /* ── Update: Settlements ──────────────────────────── */
+    async function updateSettlements(range) {
+      try {
+        const url = range === 'now'
+          ? `${API}/v1/settlements`
+          : `${API}/v1/settlements?range=${range}`;
+        const data = await fetchJSON(url);
+
+        // Bar chart (buckets)
+        const buckets = data.buckets || [];
+        const chart = document.getElementById('barChart');
+        if (buckets.length > 0) {
+          const maxWork = Math.max(...buckets.map(b => b.workAdded || 0), 1);
+          chart.innerHTML = buckets.map(b => {
+            const h = Math.max(4, ((b.workAdded || 0) / maxWork) * 110);
+            const label = new Date(b.hourTimestamp).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+            return `<div class="bar" style="height:${h}px" title="${label}: ${b.workAdded} work, ${b.settlementCount} settlements">
+              <div class="bar-tooltip">${label}<br>${b.workAdded} work • ${b.settlementCount} stl</div>
+            </div>`;
+          }).join('');
+        } else {
+          chart.innerHTML = '<div style="color:var(--dim);font-size:0.8rem;padding:20px;">No activity data</div>';
+        }
+
+        // Table
+        const settlements = (data.recentSettlements || []).slice(0, 10);
+        const tbody = document.getElementById('settlementsBody');
+        if (settlements.length > 0) {
+          tbody.innerHTML = settlements.map(s => `
+            <tr>
+              <td>${fmt(s.roundId, 0)}</td>
+              <td>${fmt(s.blockHeight, 0)}</td>
+              <td>${fmt(s.workAdded, 0)}</td>
+              <td style="color:var(--accent);font-weight:600">${s.sqkMinted || '—'}</td>
+              <td class="status-safe">${s.status || '—'}</td>
+              <td><a class="tx-hash" href="${SEPOLIA_EXPLORER}/tx/${s.txHash}" target="_blank" rel="noopener">${shortHash(s.txHash)}</a></td>
+              <td style="color:var(--dim)">${timeAgo(s.timestamp)}</td>
+            </tr>
+          `).join('');
+        } else {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--dim);padding:24px;">No settlements found</td></tr>';
+        }
+
+      } catch (err) {
+        console.error('Settlements fetch error:', err);
+      }
+    }
+
+    /* ── Range Tab Switch ─────────────────────────────── */
+    function switchRange(range, el) {
+      currentRange = range;
+      document.querySelectorAll('.range-tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      updateSettlements(range);
+    }
+
+    /* ── Main Loop ────────────────────────────────────── */
+    async function refresh() {
+      await Promise.all([
+        updateStatus(),
+        updateEconomy(),
+        updateSettlements(currentRange)
+      ]);
+      isFirstLoad = false;
+    }
+
+    // Initial load
+    refresh();
+
+    // Poll every 15 seconds
+    setInterval(refresh, POLL_INTERVAL);
+
+  </script>
+</body>
+</html>
